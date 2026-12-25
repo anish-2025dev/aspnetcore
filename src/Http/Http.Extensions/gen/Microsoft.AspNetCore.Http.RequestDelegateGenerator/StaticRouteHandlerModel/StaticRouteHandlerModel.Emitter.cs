@@ -139,10 +139,14 @@ internal static class StaticRouteHandlerModelEmitter
 
         if (endpointResponse.IsIResult)
         {
-            codeWriter.WriteLine("if (result == null)");
-            codeWriter.StartBlock();
-            codeWriter.WriteLine("""throw new InvalidOperationException("The IResult returned by the Delegate must not be null.");""");
-            codeWriter.EndBlock();
+            if (endpointResponse.ResponseType?.IsReferenceType == true)
+            {
+                codeWriter.WriteLine("if (result == null)");
+                codeWriter.StartBlock();
+                codeWriter.WriteLine("""throw new InvalidOperationException("The IResult returned by the Delegate must not be null.");""");
+                codeWriter.EndBlock();
+            }
+
             codeWriter.WriteLine($"{returnOrAwait} GeneratedRouteBuilderExtensionsCore.ExecuteAsyncExplicit(result, httpContext);");
         }
         else if (endpointResponse.ResponseType?.SpecialType == SpecialType.System_String)

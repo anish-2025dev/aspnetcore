@@ -526,6 +526,36 @@ app.MapGet("/", {innerSource});
         Assert.Equal(message, exception.Message);
     }
 
+    [Fact]
+    public async Task RequestDelegateExecutesStructImplementingIResult()
+    {
+        var source = """
+app.MapGet("/", () => new CompileTimeCreationTests.StructResult("Hello from struct"));
+""";
+        var (_, compilation) = await RunGeneratorAsync(source);
+        var endpoint = GetEndpointFromCompilation(compilation);
+
+        var httpContext = CreateHttpContext();
+        await endpoint.RequestDelegate(httpContext);
+
+        await VerifyResponseBodyAsync(httpContext, "Hello from struct");
+    }
+
+    [Fact]
+    public async Task RequestDelegateExecutesRecordStructImplementingIResult()
+    {
+        var source = """
+app.MapGet("/", () => new CompileTimeCreationTests.RecordStructResult("Hello from record struct"));
+""";
+        var (_, compilation) = await RunGeneratorAsync(source);
+        var endpoint = GetEndpointFromCompilation(compilation);
+
+        var httpContext = CreateHttpContext();
+        await endpoint.RequestDelegate(httpContext);
+
+        await VerifyResponseBodyAsync(httpContext, "Hello from record struct");
+    }
+
     [Theory]
     [InlineData("Task<bool> () => null!")]
     [InlineData("Task<bool?> () => null!")]
@@ -906,6 +936,25 @@ public static class TestExtensions
         var mockResult = generatorRunResult.Results.Single(r => r.Generator.GetGeneratorType() == typeof(MockTypeSourceGenerator));
         Assert.Single(mockResult.GeneratedSources);
         Assert.Empty(updatedCompilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error));
+    }
+
+    public readonly struct StructResult : IResult
+    {
+        private readonly string _resultString;
+
+        public StructResult(string resultString)
+        {
+            _resultString = resultString;
+        }
+
+        public Task ExecuteAsync(HttpContext httpContext)
+            => httpContext.Response.WriteAsync(_resultString);
+    }
+
+    public readonly record struct RecordStructResult(string ResultString) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+            => httpContext.Response.WriteAsync(ResultString);
     }
 
     // Simulates a second source generator that produces a type referenced by an endpoint handler.
